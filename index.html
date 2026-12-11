@@ -11,17 +11,38 @@
   #msg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none;
          align-items: center; justify-content: center; text-align: center;
          color: #fff; font: 32px sans-serif; padding: 60px; }
+  #log { position: absolute; top: 0; left: 0; right: 0; display: none; z-index: 10;
+         background: rgba(0,0,0,0.75); color: #0f0; font: 28px monospace;
+         padding: 20px; white-space: pre-wrap; pointer-events: none; }
 </style>
 </head>
 <body>
 <div id="player"></div>
 <div id="msg"></div>
+<div id="log"></div>
 <script>
   // Usage:  index.html?v=VIDEO_ID#sound=0   (silent)
   //         index.html?v=VIDEO_ID#sound=1   (with sound)
-  var VIDEO_ID = new URLSearchParams(location.search).get('v') || '';
+  //         add &debug=1 after the video ID to show a status log on screen
+  var QS = new URLSearchParams(location.search);
+  var VIDEO_ID = QS.get('v') || '';
+  var DEBUG = QS.get('debug') === '1';
   var player = null;
   var ready = false;
+  var t0 = Date.now();
+
+  function log(text) {
+    if (!DEBUG) return;
+    var l = document.getElementById('log');
+    l.style.display = 'block';
+    l.textContent += ((Date.now() - t0) / 1000).toFixed(1) + 's  ' + text + '\n';
+  }
+  window.onerror = function (msg, src, line) { log('JS ERROR: ' + msg + ' (line ' + line + ')'); };
+
+  log('Page loaded. Video ID: "' + VIDEO_ID + '"');
+  log('Browser: ' + navigator.userAgent);
+  log('Address: ' + location.href);
+  var STATES = { '-1': 'unstarted', 0: 'ended', 1: 'PLAYING', 2: 'paused', 3: 'buffering', 5: 'cued' };
 
   function showMsg(text) {
     var m = document.getElementById('msg');
@@ -46,6 +67,7 @@
   }
 
   function onYouTubeIframeAPIReady() {
+    log('YouTube API loaded. Creating player...');
     player = new YT.Player('player', {
       width: '100%',
       height: '100%',
@@ -57,12 +79,14 @@
       },
       events: {
         onReady: function (e) {
+          log('Player ready. Starting video...');
           ready = true;
           e.target.mute();
           e.target.playVideo();
           applySound();
         },
         onStateChange: function (e) {
+          log('Player state: ' + (STATES[e.data] || e.data));
           // Fallback loop in case the end is reached
           if (e.data === YT.PlayerState.ENDED) {
             e.target.seekTo(0, true);
@@ -77,6 +101,7 @@
             101: 'The owner does not allow this video to be embedded.',
             150: 'The owner does not allow this video to be embedded.'
           }[e.data] || '';
+          log('YouTube error ' + e.data + ' ' + why);
           showMsg('YouTube error ' + e.data + '. ' + why);
         }
       }
@@ -91,6 +116,22 @@
     if (d > 1 && t >= d - 0.35) player.seekTo(0, true);
   }, 200);
 
+  // Keep it playing: if autoplay was blocked or it got paused, start it again.
+  setInterval(function () {
+    if (!ready) return;
+    var st = player.getPlayerState();
+    if (st === -1 || st === 2 || st === 5) {
+      log('Not playing (' + STATES[st] + '), retrying play...');
+      player.playVideo();
+    }
+  }, 2000);
+
+  // Report if the YouTube player never shows up
+  setTimeout(function () {
+    if (!window.YT || !window.YT.Player) log('PROBLEM: YouTube API never loaded (blocked or no internet).');
+    else if (!ready) log('PROBLEM: player created but never became ready.');
+  }, 15000);
+
   window.addEventListener('hashchange', applySound);
 
   if (!VIDEO_ID) {
@@ -98,6 +139,9 @@
   } else {
     var s = document.createElement('script');
     s.src = 'https://www.youtube.com/iframe_api';
+    s.onload = function () { log('API script downloaded.'); };
+    s.onerror = function () { log('PROBLEM: could not download the YouTube API script.'); };
+    log('Loading YouTube API...');
     document.head.appendChild(s);
   }
 </script>
