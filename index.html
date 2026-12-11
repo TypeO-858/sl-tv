@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SL TV</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  #player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+  #msg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none;
+         align-items: center; justify-content: center; text-align: center;
+         color: #fff; font: 32px sans-serif; padding: 60px; }
+</style>
+</head>
+<body>
+<div id="player"></div>
+<div id="msg"></div>
+<script>
+  // Usage:  index.html?v=VIDEO_ID#sound=0   (silent)
+  //         index.html?v=VIDEO_ID#sound=1   (with sound)
+  var VIDEO_ID = new URLSearchParams(location.search).get('v') || '';
+  var player = null;
+  var ready = false;
+
+  function showMsg(text) {
+    var m = document.getElementById('msg');
+    m.textContent = text;
+    m.style.display = 'flex';
+  }
+
+  function soundWanted() {
+    return /(^#|&|#)sound=1(&|$)/.test(location.hash);
+  }
+
+  // Mute/unmute without reloading the page or restarting the video
+  function applySound() {
+    if (!ready) return;
+    if (soundWanted()) {
+      player.unMute();
+      player.setVolume(100);
+    } else {
+      player.mute();
+    }
+    if (player.getPlayerState() !== YT.PlayerState.PLAYING) player.playVideo();
+  }
+
+  function onYouTubeIframeAPIReady() {
+    player = new YT.Player('player', {
+      width: '100%',
+      height: '100%',
+      videoId: VIDEO_ID,
+      playerVars: {
+        autoplay: 1, mute: 1, controls: 0, disablekb: 1, fs: 0,
+        rel: 0, iv_load_policy: 3, playsinline: 1, modestbranding: 1,
+        origin: location.origin
+      },
+      events: {
+        onReady: function (e) {
+          ready = true;
+          e.target.mute();
+          e.target.playVideo();
+          applySound();
+        },
+        onStateChange: function (e) {
+          // Fallback loop in case the end is reached
+          if (e.data === YT.PlayerState.ENDED) {
+            e.target.seekTo(0, true);
+            e.target.playVideo();
+          }
+        },
+        onError: function (e) {
+          var why = {
+            2: 'The video ID is wrong.',
+            5: 'This video cannot play here.',
+            100: 'Video not found (removed or private).',
+            101: 'The owner does not allow this video to be embedded.',
+            150: 'The owner does not allow this video to be embedded.'
+          }[e.data] || '';
+          showMsg('YouTube error ' + e.data + '. ' + why);
+        }
+      }
+    });
+  }
+
+  // Seamless loop: jump back to the start just before the end,
+  // so the end screen / black frame never shows.
+  setInterval(function () {
+    if (!ready) return;
+    var d = player.getDuration(), t = player.getCurrentTime();
+    if (d > 1 && t >= d - 0.35) player.seekTo(0, true);
+  }, 200);
+
+  window.addEventListener('hashchange', applySound);
+
+  if (!VIDEO_ID) {
+    showMsg('No video ID. Add ?v=YOUR_VIDEO_ID to the address.');
+  } else {
+    var s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(s);
+  }
+</script>
+</body>
+</html>
