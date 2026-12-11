@@ -54,18 +54,34 @@
     m.style.display = 'flex';
   }
 
-  // Size the 16:9 player so the picture covers the page with no black bars.
+  // Size the player so the picture covers the screen with no black bars.
+  //   ar = shape of the screen face (width / height)
+  //   pa = shape of the video picture (width / height)
+  // Works even if Second Life stretches this page to fit the face: the player is
+  // laid out at a true 16:9 size, then stretched into place with a transform.
   function fit() {
     var f = document.querySelector('#wrap iframe');
     if (!f) return;
     var vw = window.innerWidth, vh = window.innerHeight;
-    var w, h;
-    if (vw / vh >= 16 / 9) { w = vw; h = vw * 9 / 16; }   // wide page: fill width
-    else                   { h = vh; w = vh * 16 / 9; }   // tall page: fill height
-    f.style.width  = w + 'px';
-    f.style.height = h + 'px';
-    f.style.left   = ((vw - w) / 2) + 'px';
-    f.style.top    = ((vh - h) / 2) + 'px';
+    var F = parseFloat(QS.get('ar')) || (vw / vh);
+    var P = parseFloat(QS.get('pa')) || (16 / 9);
+    // In "face units" (face height = 1, width = F): picture covering the face
+    var hp = Math.max(1, F / P), wp = P * hp;
+    // The 16:9 player box that holds that picture
+    var iw, ih;
+    if (P >= 16 / 9) { iw = wp; ih = wp * 9 / 16; } else { ih = hp; iw = hp * 16 / 9; }
+    // Face units -> page pixels
+    var tw = iw * vw / F, th = ih * vh;
+    var left = (vw - tw) / 2, top = (vh - th) / 2;
+    // Real layout size of the player (16:9, big enough for HD)
+    var lw = Math.max(vw, 1920), lh = lw * 9 / 16;
+    f.style.width  = lw + 'px';
+    f.style.height = lh + 'px';
+    f.style.left = '0px';
+    f.style.top  = '0px';
+    f.style.transformOrigin = '0 0';
+    f.style.transform = 'translate(' + left + 'px,' + top + 'px) scale(' + (tw / lw) + ',' + (th / lh) + ')';
+    log('Page ' + vw + 'x' + vh + ', face shape ' + F.toFixed(3) + ', picture shape ' + P.toFixed(3));
   }
   window.addEventListener('resize', fit);
 
