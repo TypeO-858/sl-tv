@@ -12,6 +12,8 @@
   #msg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none;
          align-items: center; justify-content: center; text-align: center;
          color: #fff; font: 32px sans-serif; padding: 60px; }
+  #edge { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none; z-index: 9;
+          border: 12px solid red; box-sizing: border-box; pointer-events: none; }
   #log { position: absolute; top: 0; left: 0; right: 0; display: none; z-index: 10;
          background: rgba(0,0,0,0.75); color: #0f0; font: 28px monospace;
          padding: 20px; white-space: pre-wrap; pointer-events: none; }
@@ -21,6 +23,7 @@
 <div id="wrap"><div id="player"></div></div>
 <div id="msg"></div>
 <div id="log"></div>
+<div id="edge"></div>
 <script>
   // Usage:  index.html?v=VIDEO_ID            (always muted, loops forever)
   //         index.html?v=VIDEO_ID&debug=1    (also shows a status log)
@@ -46,6 +49,7 @@
     l.style.display = 'block';
     l.textContent += ((Date.now() - t0) / 1000).toFixed(1) + 's  ' + text + '\n';
   }
+  if (DEBUG) document.getElementById('edge').style.display = 'block';   // red frame = page edges
   window.onerror = function (msg, src, line) { log('JS ERROR: ' + msg + ' (line ' + line + ')'); };
 
   function showMsg(text) {
